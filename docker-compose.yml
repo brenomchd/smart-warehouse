@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  service-inventario:
+    build:
+      context: ./service_inventario
+      dockerfile: Dockerfile
+    container_name: service-inventario
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - OPERATIONS_SERVICE_URL=http://service-operacoes:8001
+    networks:
+      - warehouse-network
+    restart: always
+
+  service-operacoes:
+    build:
+      context: ./service_operacoes
+      dockerfile: Dockerfile
+    container_name: service-operacoes
+    ports:
+      - "8001:8001"
+    environment:
+      - PORT=8001
+      - INVENTORY_SERVICE_URL=http://service-inventario:8000
+    networks:
+      - warehouse-network
+    restart: always
+    depends_on:
+      - service-inventario
+
+networks:
+  warehouse-network:
+    driver: bridge

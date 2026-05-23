@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIA - Sistema Inteligente de Armazém</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Background dynamic gradient elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">▲</div>
+                <div class="logo-text">
+                    <h1>SIA</h1>
+                    <span>Armazém & Operações de Segurança</span>
+                </div>
+            </div>
+            <div class="system-status">
+                <div class="status-indicator online" id="status-inventario">
+                    <span class="dot"></span>
+                    Inventário: Online
+                </div>
+                <div class="status-indicator online" id="status-operacoes">
+                    <span class="dot"></span>
+                    Operações: Online
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <main class="dashboard-grid">
+            <!-- Col 1: Controls & Iterator -->
+            <section class="dashboard-col col-controls glass">
+                <div class="section-header">
+                    <h2>Controle de Inventário</h2>
+                </div>
+
+                <!-- Strategy Selector -->
+                <div class="card sub-card">
+                    <h3>Estratégia de Alocação Ativa</h3>
+                    <div class="strategy-selector-buttons">
+                        <button class="btn btn-strategy active" onclick="setEstrategia('FIFO')" id="btn-strat-FIFO">FIFO</button>
+                        <button class="btn btn-strategy" onclick="setEstrategia('AMBIENTAL')" id="btn-strat-AMBIENTAL">Ambiental</button>
+                        <button class="btn btn-strategy" onclick="setEstrategia('DENSIDADE')" id="btn-strat-DENSIDADE">Densidade</button>
+                    </div>
+                </div>
+
+                <!-- Simulation Add Batch Form -->
+                <div class="card sub-card">
+                    <h3>Alocar Novo Lote</h3>
+                    <form id="form-alocar" onsubmit="alocarLote(event)">
+                        <div class="form-group">
+                            <label for="lote-numero">Número do Lote</label>
+                            <input type="text" id="lote-numero" required placeholder="Ex: LOT-2026-A">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="lote-quantidade">Qtd Unidades</label>
+                                <input type="number" id="lote-quantidade" required value="10" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label for="prod-classe-risco">Classe de Risco</label>
+                                <select id="prod-classe-risco" onchange="suggestProductDetails()">
+                                    <option value="Normal">Normal (Geral)</option>
+                                    <option value="Inflamavel">Inflamável</option>
+                                    <option value="Quimico">Químico</option>
+                                    <option value="Alimenticio">Alimentício</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="prod-nome">Produto</label>
+                            <input type="text" id="prod-nome" required value="Peças Metálicas Básicas">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="prod-volume">Vol. Unitário (m³)</label>
+                                <input type="number" step="0.1" id="prod-volume" required value="1.0">
+                            </div>
+                            <div class="form-group">
+                                <label for="prod-peso">Peso Unitário (kg)</label>
+                                <input type="number" step="0.1" id="prod-peso" required value="10.0">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">Solicitar Alocação</button>
+                    </form>
+                </div>
+
+                <!-- Iterator: Active Products List -->
+                <div class="card sub-card flex-grow flex-column">
+                    <div class="card-header-with-action">
+                        <h3>Fila de Produtos (Iterator)</h3>
+                        <button class="btn btn-sm btn-icon" onclick="loadProdutosList()">🔄</button>
+                    </div>
+                    <p class="subtitle">Lista gerada percorrendo o galpão via padrão Iterator.</p>
+                    <div class="products-list-wrapper" id="products-list">
+                        <div class="empty-state">Nenhum produto armazenado.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Col 2: Real-time Layout Map -->
+            <section class="dashboard-col col-map glass">
+                <div class="section-header">
+                    <h2>Visão Espacial do Galpão</h2>
+                    <span class="badge" id="active-strategy-badge">Estratégia: FIFO</span>
+                </div>
+                <div class="warehouse-map-container" id="warehouse-map">
+                    <!-- Dynamic map generated by JS -->
+                </div>
+            </section>
+
+            <!-- Col 3: Operations & Safety (Observer) -->
+            <section class="dashboard-col col-safety glass">
+                <div class="section-header">
+                    <h2>Centro de Segurança e Sensores</h2>
+                </div>
+
+                <!-- Sensor Simulators -->
+                <div class="card sub-card">
+                    <h3>Simulação de Sensores (Zonas)</h3>
+                    <div class="form-group">
+                        <label for="sim-zona">Selecionar Zona</label>
+                        <select id="sim-zona" class="form-control">
+                            <option value="Z1">Zona 1 (Tipo A - Climatizada)</option>
+                            <option value="Z2">Zona 2 (Tipo B - Fria/Seca)</option>
+                            <option value="Z3">Zona 3 (Tipo C - Geral)</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Temperatura</label>
+                            <div class="flex-row">
+                                <button class="btn btn-sm btn-danger" onclick="triggerSensorAlert('Temperatura', 45.0)">Alta (45°C)</button>
+                                <button class="btn btn-sm btn-success" onclick="triggerSensorAlert('Temperatura', 21.0)">Normal</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Umidade</label>
+                            <div class="flex-row">
+                                <button class="btn btn-sm btn-danger" onclick="triggerSensorAlert('Umidade', 90.0)">Alta (90%)</button>
+                                <button class="btn btn-sm btn-success" onclick="triggerSensorAlert('Umidade', 45.0)">Normal</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary btn-block btn-sm" onclick="resetAllSensors()" style="margin-top: 10px;">Resetar Todos os Sensores</button>
+                </div>
+
+                <!-- Sensors List (Dynamic) -->
+                <div class="card sub-card">
+                    <h3>Sensores Ativos (Subject)</h3>
+                    <div class="sensors-grid" id="sensors-list">
+                        <!-- Dynamic sensors -->
+                    </div>
+                </div>
+
+                <!-- Active Alerts List -->
+                <div class="card sub-card alert-card">
+                    <h3>Registro de Alertas Ativos</h3>
+                    <div class="alerts-list" id="alerts-list">
+                        <!-- Dynamic alerts -->
+                        <div class="alert-item empty-state">Nenhum alerta de segurança ativo.</div>
+                    </div>
+                </div>
+
+                <!-- Safety Brigade -->
+                <div class="card sub-card">
+                    <h3>Brigada de Incêndio / Emergência</h3>
+                    <div class="brigade-list" id="brigade-list">
+                        <!-- Dynamic brigades -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal for Slot details -->
+    <div id="slot-modal" class="modal-overlay" onclick="closeSlotModal()">
+        <div class="modal-content glass" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 id="modal-slot-id">Detalhes do Slot</h3>
+                <button class="close-btn" onclick="closeSlotModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-slot-body">
+                <!-- Slot details -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const INVENTORY_URL = "http://localhost:8000/api";
+        const OPERATIONS_URL = "http://localhost:8001/api";
+
+        // Mapeamento de produtos padrão para simplificar a demo
+        const SUGGESTED_PRODUCTS = {
+            "Normal": { nome: "Peças Metálicas Básicas", volume: 1.5, peso: 15.0 },
+            "Inflamavel": { nome: "Galão de Solventes Orgânicos", volume: 2.0, peso: 8.0 },
+            "Quimico": { nome: "Lote de Polímeros Concentrados", volume: 5.0, peso: 40.0 },
+            "Alimenticio": { nome: "Caixas de Laticínios Resfriados", volume: 1.0, peso: 10.0 }
+        };
+
+        function suggestProductDetails() {
+            const risk = document.getElementById("prod-classe-risco").value;
+            const details = SUGGESTED_PRODUCTS[risk];
+            if (details) {
+                document.getElementById("prod-nome").value = details.nome;
+                document.getElementById("prod-volume").value = details.volume;
+                document.getElementById("prod-peso").value = details.peso;
+            }
+        }
+
+        // Carrega o estado inicial do galpão
+        async function fetchWarehouse() {
+            try {
+                const response = await fetch(`${INVENTORY_URL}/galpao`);
+                if (!response.ok) throw new Error("Erro ao carregar dados do galpão.");
+                const data = await response.json();
+                renderWarehouse(data);
+                updateStrategyUI(data.estrategia_ativa);
+                document.getElementById("status-inventario").className = "status-indicator online";
+            } catch (err) {
+                console.error(err);
+                document.getElementById("status-inventario").className = "status-indicator offline";
+            }
+        }
+
+        // Renderiza o mapa físico do galpão
+        function renderWarehouse(galpao) {
+            const mapContainer = document.getElementById("warehouse-map");
+            mapContainer.innerHTML = "";
+
+            galpao.zonas.forEach(zona => {
+                const zonaEl = document.createElement("div");
+                zonaEl.className = `zona-container ${zona.bloqueado ? 'bloqueado' : ''}`;
+                
+                // Cabeçalho da zona
+                const zonaHeader = document.createElement("div");
+                zonaHeader.className = "zona-header";
+                zonaHeader.innerHTML = `
+                    <div>
+                        <span class="zona-badge badge-${zona.tipo}">ZONA ${zona.id} (TIPO ${zona.tipo})</span>
+                        <span class="zona-specs">🌡️ Max: ${zona.temperatura_limite}°C | 💧 Max: ${zona.umidade_limite}%</span>
+                    </div>
+                    ${zona.bloqueado ? '<span class="status-badge error">🚫 BLOQUEADA (RISCO)</span>' : '<span class="status-badge success">✅ OPERANDO</span>'}
+                `;
+                zonaEl.appendChild(zonaHeader);
+
+                // Grid de Corredores
+                const corredoresGrid = document.createElement("div");
+                corredoresGrid.className = "corredores-grid";
+
+                zona.corredores.forEach(corredor => {
+                    const corredorEl = document.createElement("div");
+                    corredorEl.className = "corredor-card";
+                    corredorEl.innerHTML = `<div class="corredor-title">Corredor ${corredor.numero} (Largura: ${corredor.largura}m)</div>`;
+
+                    const prateleirasGrid = document.createElement("div");
+                    prateleirasGrid.className = "prateleiras-grid";
+
+                    corredor.prateleiras.forEach(prateleira => {
+                        const prateleiraEl = document.createElement("div");
+                        prateleiraEl.className = "prateleira-card";
+                        prateleiraEl.innerHTML = `<div class="prateleira-title">Prateleira ${prateleira.numero} <span class="max-weight">L: ${prateleira.peso_maximo}kg</span></div>`;
+
+                        const slotsContainer = document.createElement("div");
+                        slotsContainer.className = "slots-container";
+
+                        prateleira.slots.forEach(slot => {
+                            const slotEl = document.createElement("div");
+                            slotEl.className = `slot-card ${slot.ocupado ? 'ocupado' : 'livre'}`;
+                            slotEl.id = `map-slot-${slot.id}`;
+                            slotEl.innerHTML = `
+                                <div class="slot-name">${slot.id.split('-').pop()}</div>
+                                <div class="slot-vol">${slot.capacidade_volumetrica}m³</div>
+                            `;
+                            slotEl.onclick = () => showSlotDetails(slot);
+                            slotsContainer.appendChild(slotEl);
+                        });
+
+                        prateleiraEl.appendChild(slotsContainer);
+                        prateleirasGrid.appendChild(prateleiraEl);
+                    });
+
+                    corredorEl.appendChild(prateleirasGrid);
+                    corredoresGrid.appendChild(corredorEl);
+                });
+
+                zonaEl.appendChild(corredoresGrid);
+                mapContainer.appendChild(zonaEl);
+            });
+        }
+
+        // Exibe modal com detalhes do slot
+        function showSlotDetails(slot) {
+            const modal = document.getElementById("slot-modal");
+            document.getElementById("modal-slot-id").innerText = `Slot: ${slot.id}`;
+            
+            let bodyContent = `
+                <div class="modal-detail-row"><strong>Nível:</strong> <span>Nível ${slot.nivel}</span></div>
+                <div class="modal-detail-row"><strong>Capacidade Volumétrica:</strong> <span>${slot.capacidade_volumetrica} m³</span></div>
+                <div class="modal-detail-row"><strong>Status:</strong> <span class="badge ${slot.ocupado ? 'error' : 'success'}">${slot.ocupado ? 'Ocupado' : 'Disponível'}</span></div>
+            `;
+
+            if (slot.ocupado && slot.lote) {
+                const lote = slot.lote;
+                bodyContent += `
+                    <div class="divider"></div>
+                    <h4>Lote Armazenado</h4>
+                    <div class="modal-detail-row"><strong>Número do Lote:</strong> <span>${lote.numero}</span></div>
+                    <div class="modal-detail-row"><strong>Data de Chegada:</strong> <span>${lote.data_chegada}</span></div>
+                    <div class="modal-detail-row"><strong>Quantidade de Itens:</strong> <span>${lote.quantidade} unidades</span></div>
+                    <div class="modal-detail-row"><strong>Data de Validade:</strong> <span>${lote.data_validade}</span></div>
+                    <div class="modal-detail-row"><strong>Volume Total do Lote:</strong> <span>${lote.volume_total} m³</span></div>
+                    <div class="modal-detail-row"><strong>Peso Total do Lote:</strong> <span>${lote.peso_total} kg</span></div>
+                    
+                    <h5 style="margin-top: 15px;">Produtos do Lote:</h5>
+                    <div class="modal-products-list">
+                `;
+                lote.produtos.forEach(prod => {
+                    bodyContent += `
+                        <div class="modal-product-item">
+                            <div><strong>${prod.nome}</strong> (Cód: ${prod.codigo})</div>
+                            <div style="font-size: 0.85em; opacity: 0.8;">Categoria: ${prod.categoria} | Risco: ${prod.classe_risco}</div>
+                        </div>
+                    `;
+                });
+                bodyContent += `
+                    </div>
+                    <button class="btn btn-danger btn-block" onclick="desocuparSlot('${slot.id}')" style="margin-top: 20px;">Desocupar / Desalocar Lote</button>
+                `;
+            }
+
+            document.getElementById("modal-slot-body").innerHTML = bodyContent;
+            modal.style.display = "flex";
+        }
+
+        function closeSlotModal() {
+            document.getElementById("slot-modal").style.display = "none";
+        }
+
+        // Desocupa um slot
+        async function desocuparSlot(slotId) {
+            try {
+                const response = await fetch(`${INVENTORY_URL}/galpao/desocupar/${slotId}`, {
+                    method: "POST"
+                });
+                if (!response.ok) throw new Error("Falha ao desocupar slot.");
+                closeSlotModal();
+                fetchWarehouse();
+                loadProdutosList();
+            } catch (err) {
+                alert("Erro ao desalocar lote: " + err.message);
+            }
+        }
+
+        // Muda a estratégia ativa
+        async function setEstrategia(estrategia) {
+            try {
+                const response = await fetch(`${INVENTORY_URL}/galpao/estrategia`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ estrategia })
+                });
+                if (!response.ok) throw new Error("Erro ao mudar estratégia.");
+                fetchWarehouse();
+            } catch (err) {
+                alert("Erro: " + err.message);
+            }
+        }
+
+        function updateStrategyUI(activeStrat) {
+            document.querySelectorAll(".btn-strategy").forEach(btn => {
+                btn.classList.remove("active");
+            });
+            const activeBtn = document.getElementById(`btn-strat-${activeStrat}`);
+            if (activeBtn) activeBtn.classList.add("active");
+            document.getElementById("active-strategy-badge").innerText = `Estratégia: ${activeStrat}`;
+        }
+
+        // Aloca novo lote
+        async function alocarLote(event) {
+            event.preventDefault();
+            const loteNumero = document.getElementById("lote-numero").value;
+            const qtd = parseInt(document.getElementById("lote-quantidade").value);
+            const risco = document.getElementById("prod-classe-risco").value;
+            const prodNome = document.getElementById("prod-nome").value;
+            const volUnit = parseFloat(document.getElementById("prod-volume").value);
+            const pesoUnit = parseFloat(document.getElementById("prod-peso").value);
+
+            const payload = {
+                numero: loteNumero,
+                data_chegada: new Date().toISOString().split('T')[0],
+                quantidade: qtd,
+                data_validade: new Date(Date.now() + 30*24*60*60*1000).toISOString().split('T')[0], // 30 dias a frente
+                produtos: [{
+                    codigo: `PROD-${risco.substring(0, 3).toUpperCase()}-${Math.floor(Math.random()*1000)}`,
+                    nome: prodNome,
+                    categoria: risco === "Alimenticio" ? "Frios" : (risco === "Normal" ? "Hardware" : "Quimicos"),
+                    validade: new Date(Date.now() + 60*24*60*60*1000).toISOString().split('T')[0],
+                    classe_risco: risco,
+                    volume: volUnit,
+                    peso_unitario: pesoUnit
+                }]
+            };
+
+            try {
+                const response = await fetch(`${INVENTORY_URL}/galpao/alocar`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.detail || "Erro desconhecido na alocação.");
+                }
+                alert(data.mensagem);
+                fetchWarehouse();
+                loadProdutosList();
+                document.getElementById("form-alocar").reset();
+                suggestProductDetails();
+            } catch (err) {
+                alert("Falha na Alocação:\n" + err.message);
+            }
+        }
+
+        // Padrão Iterator: Carrega todos os produtos armazenados
+        async function loadProdutosList() {
+            try {
+                const response = await fetch(`${INVENTORY_URL}/produtos`);
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                const container = document.getElementById("products-list");
+                
+                if (data.total_produtos === 0) {
+                    container.innerHTML = `<div class="empty-state">Nenhum produto armazenado no momento.</div>`;
+                    return;
+                }
+
+                let html = "";
+                data.produtos.forEach(prod => {
+                    html += `
+                        <div class="product-item">
+                            <span class="product-dot dot-${prod.classe_risco.toLowerCase()}"></span>
+                            <div class="product-info">
+                                <div class="product-name">${prod.nome}</div>
+                                <div class="product-meta">Cód: ${prod.codigo} | Risco: ${prod.classe_risco}</div>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } catch (err) {
+                console.error("Erro ao carregar lista via Iterator", err);
+            }
+        }
+
+        // -------------------------------------------------------------
+        // SAFETY MONITORING INTEGRATIONS (ServiceOperacoes)
+        // -------------------------------------------------------------
+        
+        async function triggerSensorAlert(sensorTipo, reading) {
+            const zonaId = document.getElementById("sim-zona").value;
+            try {
+                const response = await fetch(`${OPERATIONS_URL}/sensor/leitura`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        zona_id: zonaId,
+                        tipo: sensorTipo,
+                        leitura: reading
+                    })
+                });
+                if (!response.ok) throw new Error();
+                // Recarrega todos os dados
+                fetchSafetyData();
+                fetchWarehouse();
+            } catch (err) {
+                console.error("Erro ao simular sensor", err);
+            }
+        }
+
+        async function resetAllSensors() {
+            try {
+                const response = await fetch(`${OPERATIONS_URL}/sensores/reset`, { method: "POST" });
+                if (!response.ok) throw new Error();
+                fetchSafetyData();
+                fetchWarehouse();
+            } catch (err) {
+                console.error("Erro ao resetar sensores", err);
+            }
+        }
+
+        async function fetchSafetyData() {
+            try {
+                // Sensores
+                const sensRes = await fetch(`${OPERATIONS_URL}/sensores`);
+                if (sensRes.ok) {
+                    const sensData = await sensRes.json();
+                    renderSensors(sensData);
+                }
+
+                // Alertas
+                const alertRes = await fetch(`${OPERATIONS_URL}/alertas`);
+                if (alertRes.ok) {
+                    const alertData = await alertRes.json();
+                    renderAlerts(alertData);
+                }
+
+                // Brigada
+                const brigRes = await fetch(`${OPERATIONS_URL}/brigadas`);
+                if (brigRes.ok) {
+                    const brigData = await brigRes.json();
+                    renderBrigades(brigData);
+                }
+
+                document.getElementById("status-operacoes").className = "status-indicator online";
+            } catch (err) {
+                console.error(err);
+                document.getElementById("status-operacoes").className = "status-indicator offline";
+            }
+        }
+
+        function renderSensors(sensors) {
+            const container = document.getElementById("sensors-list");
+            container.innerHTML = "";
+            sensors.forEach(s => {
+                const limitExceeded = s.leitura_atual > s.limite_seguranca;
+                const card = document.createElement("div");
+                card.className = `sensor-item ${limitExceeded ? 'sensor-danger' : 'sensor-normal'}`;
+                card.innerHTML = `
+                    <div class="sensor-label">${s.tipo} (${s.zona_id})</div>
+                    <div class="sensor-value">${s.leitura_atual}${s.tipo === 'Temperatura' ? '°C' : '%'}</div>
+                    <div class="sensor-limit">Limite: ${s.limite_seguranca}${s.tipo === 'Temperatura' ? '°C' : '%'}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderAlerts(alerts) {
+            const container = document.getElementById("alerts-list");
+            container.innerHTML = "";
+            if (alerts.length === 0) {
+                container.innerHTML = `<div class="alert-item empty-state">Nenhum alerta de segurança ativo.</div>`;
+                return;
+            }
+            alerts.forEach(a => {
+                const item = document.createElement("div");
+                item.className = `alert-item severity-${a.nivel_criticidade.toLowerCase()}`;
+                
+                // Formatar data
+                const date = new Date(a.data_hora).toLocaleTimeString();
+                item.innerHTML = `
+                    <div class="alert-header">
+                        <span class="alert-tag">${a.nivel_criticidade}</span>
+                        <span class="alert-time">${date}</span>
+                    </div>
+                    <div class="alert-desc">${a.descricao}</div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function renderBrigades(brigades) {
+            const container = document.getElementById("brigade-list");
+            container.innerHTML = "";
+            brigades.forEach(b => {
+                const item = document.createElement("div");
+                item.className = `brigade-item state-${b.status.toLowerCase()}`;
+                item.innerHTML = `
+                    <div class="brigade-name">🚒 ${b.nome_oficial}</div>
+                    <div class="brigade-status-text">${b.status}</div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // Loop de atualização em tempo real
+        window.onload = () => {
+            suggestProductDetails();
+            fetchWarehouse();
+            loadProdutosList();
+            fetchSafetyData();
+
+            // Atualiza dados a cada 3 segundos
+            setInterval(() => {
+                fetchWarehouse();
+                loadProdutosList();
+                fetchSafetyData();
+            }, 3000);
+        };
+    </script>
+</body>
+</html>
