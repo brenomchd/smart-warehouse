@@ -1,5 +1,6 @@
 import os
-from fastapi import FastAPI, HTTPException
+import asyncio
+from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
@@ -100,47 +101,74 @@ def get_brigadas():
     """Retorna o status atual das brigadas de segurança."""
     return [b.to_dict() for b in brigadas_db]
 
-@app.post("/api/sensor/leitura")
-def registrar_leitura(payload: LeituraSensorSchema):
-    """
-    Simula e atualiza a leitura de um sensor de uma zona específica.
-    Se o limite for excedido, o padrão Observer é disparado.
-    """
+DEFAULT_SAFE_READINGS = {
+    ("Z1", "Temperatura"): 21.0,
+    ("Z1", "Umidade"): 45.0,
+    ("Z2", "Temperatura"): 15.0,
+    ("Z2", "Umidade"): 50.0,
+    ("Z3", "Temperatura"): 28.0,
+    ("Z3", "Umidade"): 60.0,
+}
+
+def processar_leitura(zona_id: str, tipo: str, leitura: float):
     # Encontra o sensor
     sensor_alvo = None
     for sensor in sensores_db:
-        if sensor.zona_id == payload.zona_id and sensor.tipo == payload.tipo:
+        if sensor.zona_id == zona_id and sensor.tipo == tipo:
             sensor_alvo = sensor
             break
             
     if not sensor_alvo:
-        raise HTTPException(
-            status_code=404, 
-            detail=f"Sensor do tipo '{payload.tipo}' para a zona '{payload.zona_id}' não encontrado."
-        )
+        return None, None
 
     # Executa a atualização
-    alerta_gerado = sensor_alvo.atualizar_leitura(payload.leitura)
+    alerta_gerado = sensor_alvo.atualizar_leitura(leitura)
     
     # Se a leitura voltou a um nível seguro, resolve o alerta correspondente
-    if payload.leitura <= sensor_alvo.limite_seguranca:
+    if leitura <= sensor_alvo.limite_seguranca:
         # Remove alertas ativos deste sensor desta zona
         global alertas_ativos
         alertas_ativos = [
             a for a in alertas_ativos 
-            if not (a.zona_id == payload.zona_id and sensor_alvo.tipo in a.descricao)
+            if not (a.zona_id == zona_id and sensor_alvo.tipo in a.descricao)
         ]
         
         # Se não há mais alertas na zona, solicita a liberação da zona no inventário
-        zona_com_alertas = any(a.zona_id == payload.zona_id for a in alertas_ativos)
-        if not zona_com_alertas and payload.zona_id in servico_operacoes.zonasBloqueadas:
-            servico_operacoes.liberarZona(payload.zona_id)
+        zona_com_alertas = any(a.zona_id == zona_id for a in alertas_ativos)
+        if not zona_com_alertas and zona_id in servico_operacoes.zonasBloqueadas:
+            servico_operacoes.liberarZona(zona_id)
             
         # Se todos os alertas foram limpos, libera as brigadas
         if len(alertas_ativos) == 0:
             for b in brigadas_db:
                 b.status = "DISPONIVEL"
                 
+    return sensor_alvo, alerta_gerado
+
+async def auto_resolve_sensor(zona_id: str, tipo: str):
+    await asyncio.sleep(30)
+    # Encontra a leitura padrão segura
+    safe_reading = DEFAULT_SAFE_READINGS.get((zona_id, tipo), 20.0)
+    processar_leitura(zona_id, tipo, safe_reading)
+
+@app.post("/api/sensor/leitura")
+def registrar_leitura(payload: LeituraSensorSchema, background_tasks: BackgroundTasks):
+    """
+    Simula e atualiza a leitura de um sensor de uma zona específica.
+    Se o limite for excedido, o padrão Observer é disparado.
+    Se um alerta crítico for gerado, agenda a auto-resolução para 30 segundos depois.
+    """
+    sensor_alvo, alerta_gerado = processar_leitura(payload.zona_id, payload.tipo, payload.leitura)
+    if not sensor_alvo:
+        raise HTTPException(
+            status_code=404, 
+            detail=f"Sensor do tipo '{payload.tipo}' para a zona '{payload.zona_id}' não encontrado."
+        )
+        
+    # Se gerou um alerta crítico, agenda a auto-resolução
+    if alerta_gerado and alerta_gerado.nivel_criticidade == "CRITICAL":
+        background_tasks.add_task(auto_resolve_sensor, payload.zona_id, payload.tipo)
+        
     return {
         "status": "success",
         "leitura_atualizada": sensor_alvo.to_dict(),
